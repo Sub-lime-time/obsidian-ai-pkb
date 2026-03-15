@@ -151,41 +151,50 @@ Place it at vault root so Claude Code auto-loads it. For Claude Desktop with MCP
 # Context for AI Sessions
 
 ## Who I Am
+
 - Name, role, location
 - Professional background
 - Key projects and responsibilities
 
 ## How to Interact with Me
+
 - Preferred tone (peer-to-peer, formal, casual)
 - Formatting preferences
 - Things to avoid (disclaimers, oversimplification, etc.)
 
 ## Environment Overview
+
 - Infrastructure summary (sites, servers, key services)
 - Network topology highlights
 - Key tools and conventions
 
 ## This Vault
+
 - Folder structure summary
 - Key reference notes (with [[backlinks]])
 - Vault conventions (frontmatter, tags, naming)
 
 ## Glossary
-| Term | Meaning |
-|------|---------|
+
+| Term               | Meaning                |
+| ------------------ | ---------------------- |
 | Internal shorthand | What it actually means |
 
 ## Active Projects
+
 - Current work in progress
 - What's on hold and why
 
 ## Session Protocol
+
 ### At Session Start
+
 1. Read this document
 2. Read the Best Practices doc for current conventions
 3. Read the relevant area's index note
 
 ### At Session End
+
 - Update any notes that changed
 - Update CLAUDE.md if projects/infrastructure/preferences changed
 ```
@@ -204,19 +213,25 @@ The vault uses a two-tier navigation system:
 
 ```markdown
 ## Vault Essentials
+
 - [[Vault Best Practices]] — How this vault is organized
 - [[Homelab Hub]] — Infrastructure navigation
 - [[Master To-Do]] — Task list
 
 ## Needs Attention
+
 ### Open Troubleshooting Issues
+
 (Dataview query: all troubleshooting notes where resolved != true)
 
 ### Active Projects
+
 (Dataview query: all project notes where status = active or planning)
 
 ## Vault Health
+
 ### Notes Missing Frontmatter
+
 (Dataview query: notes without a type field)
 ```
 
@@ -249,17 +264,20 @@ Obsidian's `[[wikilinks]]` are the single most powerful feature for a knowledge 
 Not every note needs to be polished. The biggest enemy of a useful knowledge base is perfectionism that prevents capture. Use quality tiers to set expectations:
 
 **Tier 1 — Stub** (acceptable for capture)
+
 - Has frontmatter with at least `type`, `tags`, `created`
 - Has a title and 1–2 sentences or a link dump
 - Has at least one backlink
 
 **Tier 2 — Working Note** (target for most notes)
+
 - Full frontmatter for its type
 - Organized with headers
 - Backlinks to related notes
 - Content is accurate and useful
 
 **Tier 3 — Reference Quality** (for key infrastructure/index notes)
+
 - Everything in Tier 2
 - Tables, code blocks, callouts where appropriate
 - Regularly updated
@@ -277,13 +295,13 @@ The vault itself needs a canonical reference for how notes should be structured.
 
 Include a **review cadence table** that specifies how often different parts of the system should be checked:
 
-| What | How often | How |
-|------|-----------|-----|
-| CLAUDE.md | Every session (if relevant) | Update if infrastructure/projects/preferences changed |
-| Best Practices doc | Quarterly | Re-read; update any practices that changed |
-| Dashboard queries | Monthly | Act on stale/orphaned notes |
-| Frontmatter hygiene | Monthly | Run "missing frontmatter" query; fix 5–10 notes |
-| Archive sweep | Quarterly | Move completed/stale content to archive |
+| What                | How often                   | How                                                   |
+| ------------------- | --------------------------- | ----------------------------------------------------- |
+| CLAUDE.md           | Every session (if relevant) | Update if infrastructure/projects/preferences changed |
+| Best Practices doc  | Quarterly                   | Re-read; update any practices that changed            |
+| Dashboard queries   | Monthly                     | Act on stale/orphaned notes                           |
+| Frontmatter hygiene | Monthly                     | Run "missing frontmatter" query; fix 5–10 notes       |
+| Archive sweep       | Quarterly                   | Move completed/stale content to archive               |
 
 ---
 
@@ -302,12 +320,12 @@ MCP (Model Context Protocol) is an open standard that lets AI assistants interac
 
 This is fundamentally different from copy-pasting context into a chat window. The AI is working inside your knowledge base alongside you.
 
-| Traditional AI Workflow | MCP-Connected Workflow |
-|---|---|
-| Copy-paste context at session start | AI reads your vault automatically |
-| Re-explain infrastructure every time | AI already knows your servers, IPs, and services |
+| Traditional AI Workflow                 | MCP-Connected Workflow                              |
+| --------------------------------------- | --------------------------------------------------- |
+| Copy-paste context at session start     | AI reads your vault automatically                   |
+| Re-explain infrastructure every time    | AI already knows your servers, IPs, and services    |
 | Notes and AI conversations are separate | AI reads, writes, and organizes your notes directly |
-| Knowledge lives in chat history (lost) | Knowledge lives in your vault (permanent) |
+| Knowledge lives in chat history (lost)  | Knowledge lives in your vault (permanent)           |
 
 ### The AI Workflow
 
@@ -324,16 +342,19 @@ This is fundamentally different from copy-pasting context into a chat window. Th
 Formalize the workflow in your CLAUDE.md:
 
 **At session start:**
+
 1. AI reads CLAUDE.md for context
 2. AI reads the Best Practices doc for current conventions
 3. If working on a specific area, AI reads its index/overview note
 
 **During session:**
+
 - Follow vault conventions for any edits
 - Propose bulk changes before executing — human approves
 - Use efficient operations (move, patch, update frontmatter) over read-rewrite-delete
 
 **At session end:**
+
 - Bump `updated` field on any edited notes
 - Update the relevant folder's index note if structure changed
 - Update CLAUDE.md if infrastructure, projects, glossary, or preferences changed
@@ -365,22 +386,26 @@ updated: 2026-03-14
 # server1.hq.example.com
 
 ## Hardware / VM
+
 | Item | Details |
-|------|---------|
-| vCPU | 6 |
-| RAM | 8GB |
+| ---- | ------- |
+| vCPU | 6       |
+| RAM  | 8GB     |
 
 ## Docker Containers
-| Container | Image | Notes |
-|-----------|-------|-------|
-| graylog | graylog/graylog:7.0 | Log aggregation |
-| mongodb | mongo:8.0 | Graylog metadata DB |
+
+| Container | Image               | Notes               |
+| --------- | ------------------- | ------------------- |
+| graylog   | graylog/graylog:7.0 | Log aggregation     |
+| mongodb   | mongo:8.0           | Graylog metadata DB |
 
 ## Open Issues
+
 - [ ] Remove stale packages via `apt autoremove`
 - [ ] Clean up old kernel versions
 
 ## Related Notes
+
 - [[Graylog]] — Primary service on this host
 - [[Homelab Audit - Cleanup Backlog]]
 ```
@@ -406,24 +431,28 @@ created: 2026-03-10
 Checklist for when SSH access is blocked from a specific client.
 
 ## Quick Diagnosis
+
 (verbose SSH command, what to look for)
 
 ## Checklist
+
 1. fail2ban status
 2. Firewall rules
 3. TCP Wrappers
 4. SSH config drop-ins
 
 ## Common Causes
-| Cause | Symptom | Fix |
-|-------|---------|-----|
-| fail2ban ban | Sudden block | `fail2ban-client set sshd unbanip <ip>` |
-| Too many SSH keys offered | MaxAuthTries exceeded | Add `IdentitiesOnly yes` to ssh config |
+
+| Cause                     | Symptom               | Fix                                     |
+| ------------------------- | --------------------- | --------------------------------------- |
+| fail2ban ban              | Sudden block          | `fail2ban-client set sshd unbanip <ip>` |
+| Too many SSH keys offered | MaxAuthTries exceeded | Add `IdentitiesOnly yes` to ssh config  |
 
 ## Resolution Log
-| Date | Host | Cause | Resolution |
-|------|------|-------|------------|
-| 2026-03-10 | pbx | Self-resolved | Verified fail2ban clear |
+
+| Date       | Host | Cause         | Resolution              |
+| ---------- | ---- | ------------- | ----------------------- |
+| 2026-03-10 | pbx  | Self-resolved | Verified fail2ban clear |
 ```
 
 ### Example: Seasonal Server Lifecycle
@@ -437,15 +466,18 @@ Server stays running year-round because DNS and VPN must remain up.
 Active occupancy: May through October.
 
 ### Offseason: what actually matters
+
 - DNS service (always-on)
 - VPN tunnel to primary site
 - System monitoring
 
 ### Offseason: idle but harmless
+
 - Home Assistant (low overhead, ready when needed)
 - Container management UI
 
 ### Offseason: worth questioning if problematic
+
 - Matter/Thread controllers — only useful with active devices
 - MQTT broker — only useful if something is publishing
 ```
@@ -460,7 +492,7 @@ Don't build the whole system at once. Here's a practical path:
 2. **Create a basic folder structure** that matches how you think about your work
 3. **Write a CLAUDE.md** with who you are, your environment, and how you want the AI to behave
 4. **Install essential plugins**: Dataview, Templater, Linter
-5. **Install the Obsidian MCP server** and connect it to Claude Desktop or Claude Code
+5. **Install the Obsidian MCP server** (free, [MCP-Vault](https://mcp-obsidian.org) and connect it to Claude Desktop and/or Claude Code
 6. **Start documenting as you work** — even rough notes with basic frontmatter are valuable
 7. **Let the AI help you organize** — it can audit the vault, find missing connections, standardize frontmatter, and move misplaced notes
 
@@ -470,17 +502,17 @@ The system grows organically. Each note you add makes the AI more useful, and th
 
 ## Tools and Plugins
 
-| Tool | Role | Why It Matters |
-|------|------|----------------|
-| **Obsidian** | Knowledge base / note editor | Local-first, plain Markdown, powerful plugins |
-| **Obsidian MCP Server** | Connects AI to the vault | Read, write, search, move, tag notes via AI |
-| **Claude** (Desktop/Code/Web) | AI assistant | Reads CLAUDE.md, works inside vault directly |
-| **Dataview** plugin | Vault querying | Live dashboards from frontmatter metadata |
-| **Templater** plugin | Note templates | Consistent structure for every note type |
-| **Linter** plugin | Auto-formatting | Normalizes frontmatter, updates timestamps on save |
-| **Tag Wrangler** plugin | Tag management | Rename/merge tags vault-wide |
-| **Folder Notes** plugin | Navigation | Folder click opens its index note |
-| **Omnisearch** plugin | Better search | Full-text search across entire vault |
+| Tool                          | Role                         | Why It Matters                                     |
+| ----------------------------- | ---------------------------- | -------------------------------------------------- |
+| **Obsidian**                  | Knowledge base / note editor | Local-first, plain Markdown, powerful plugins      |
+| **Obsidian MCP Server**       | Connects AI to the vault     | Read, write, search, move, tag notes via AI        |
+| **Claude** (Desktop/Code/Web) | AI assistant                 | Reads CLAUDE.md, works inside vault directly       |
+| **Dataview** plugin           | Vault querying               | Live dashboards from frontmatter metadata          |
+| **Templater** plugin          | Note templates               | Consistent structure for every note type           |
+| **Linter** plugin             | Auto-formatting              | Normalizes frontmatter, updates timestamps on save |
+| **Tag Wrangler** plugin       | Tag management               | Rename/merge tags vault-wide                       |
+| **Folder Notes** plugin       | Navigation                   | Folder click opens its index note                  |
+| **Omnisearch** plugin         | Better search                | Full-text search across entire vault               |
 
 Additional MCP servers extend the system. Connecting a Home Assistant MCP server lets the AI query device states and troubleshoot automations with full context from your vault's documentation. A Graylog MCP server lets it search logs while referencing your pipeline docs.
 
@@ -522,10 +554,11 @@ Additional MCP servers extend the system. Connecting a Home Assistant MCP server
 This system grows organically. It's not a one-time setup.
 
 Over time:
+
 - Index notes get enriched with cross-folder links
 - The glossary grows with terms you use repeatedly
 - Frontmatter schemas expand to cover new note types
-- The CLAUDE.md reflects who you are *now*, not who you were when you wrote it
+- The CLAUDE.md reflects who you are _now_, not who you were when you wrote it
 - Dataview queries surface patterns you didn't plan for
 - The AI gets better at working with your vault as the structure matures
 
@@ -539,4 +572,4 @@ This guide is released under the [MIT License](LICENSE). Use it however you want
 
 ---
 
-*Developed through real-world use managing a multi-site homelab with Obsidian, Claude, and MCP. March 2026.*
+_Developed through real-world use managing a multi-site homelab with Obsidian, Claude, and MCP. March 2026._
