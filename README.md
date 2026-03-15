@@ -372,7 +372,7 @@ A server note documents a specific host with structured frontmatter and links to
 type: server
 status: active
 hostname: server1.hq.example.com
-ip: 192.168.7.9
+ip: 192.168.1.9
 site: hq
 os: Ubuntu 24.04
 role: spoke
@@ -492,7 +492,7 @@ Don't build the whole system at once. Here's a practical path:
 2. **Create a basic folder structure** that matches how you think about your work
 3. **Write a CLAUDE.md** with who you are, your environment, and how you want the AI to behave
 4. **Install essential plugins**: Dataview, Templater, Linter
-5. **Install the Obsidian MCP server** (free, [MCP-Vault](https://mcp-obsidian.org) and connect it to Claude Desktop and/or Claude Code
+5. **Install the Obsidian MCP server** (free, [MCP-Vault](https://mcp-obsidian.org)) and connect it to Claude Desktop and/or Claude Code
 6. **Start documenting as you work** — even rough notes with basic frontmatter are valuable
 7. **Let the AI help you organize** — it can audit the vault, find missing connections, standardize frontmatter, and move misplaced notes
 
