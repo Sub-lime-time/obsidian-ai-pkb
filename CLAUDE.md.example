@@ -1,0 +1,111 @@
+# Context for AI Sessions
+
+*Place this file at the root of your Obsidian vault. Claude Code auto-loads it. For other AI tools, paste it at the start of a session or attach it as context.*
+
+---
+
+## Who I Am
+
+- **Name:** [Your name]
+- **Location:** [City, State]
+- **Role:** [What you do — e.g., "Retired IT professional", "DevOps engineer", "Homelab enthusiast"]
+- **Background:** [Relevant professional context]
+
+## Philosophy
+
+- [How you approach problems — e.g., "Keep systems simple unless complexity adds clear value"]
+- [What you prioritize — e.g., "Prefer maintainable solutions over clever ones"]
+- [Your documentation philosophy — e.g., "Capture first, polish later"]
+
+## How to Interact with Me
+
+- **Tone:** [e.g., "Peer-to-peer, technical, direct"]
+- **Formatting:** [e.g., "Prose over bullet points; concise responses preferred"]
+- **Values:** [e.g., "Accuracy, practical advice, respect for my time"]
+- **Avoid:** [e.g., "Disclaimers, oversimplification, unnecessary hedging"]
+
+---
+
+## Environment Overview
+
+### Sites / Locations
+
+| Site | Location | Subnet | Domain |
+|------|----------|--------|--------|
+| HQ | [Primary location] | [e.g., 192.168.1.0/24] | [e.g., home.example.com] |
+| [Remote] | [Description] | [Subnet] | [Domain] |
+
+### Key Servers
+
+- **[Server name]** — [OS], [IP], [Role: what it does]
+- **[Server name]** — [OS], [IP], [Role]
+
+### Key Services
+
+- **[Service]** — [One-line description of what it does and where it runs]
+- **[Service]** — [Description]
+
+---
+
+## This Vault
+
+### Structure
+
+```
+00_Resources/       — Templates, references, vault meta
+01_[Domain]/        — [Description]
+02_[Domain]/        — [Description]
+05_Projects/        — Active and completed projects
+  └── Development/  — Code projects
+10_Personal/        — Life stuff
+99_Archive/         — Retired content
+```
+
+### Key Reference Notes
+
+- [[Best Practices]] — Frontmatter standards, conventions
+- [[Dashboard]] — Live Dataview queries
+- [[Hub Note]] — Domain navigation
+
+### Vault Conventions
+
+- **Frontmatter:** Every note gets `type`, `status`, `tags`, `created`, `updated`
+- **Tags:** Nested with `/` (e.g., `#homelab/server`, `#homelab/site/hq`)
+- **Backlinks:** Link related notes bidirectionally
+- **Templates:** In `00_Resources/Templates/`
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|------|---------|
+| [Shorthand] | [What it means] |
+| [Nickname] | [Full name / description] |
+| [Abbreviation] | [What the abbreviation stands for] |
+
+---
+
+## Active Projects
+
+- [Project 1] — [Brief status]
+- [Project 2] — [Brief status]
+
+---
+
+## Session Protocol
+
+### At Session Start
+1. Read this document for context
+2. Read [[Best Practices]] for current vault conventions
+3. If working on a specific area, read its index/overview note
+
+### During Session
+- Follow vault conventions for any note edits
+- Use `move_note` + `update_frontmatter` (not read-rewrite-delete)
+- Propose bulk changes before executing — human approves
+
+### At Session End
+- Bump `updated` field on any substantively edited notes
+- Update the relevant folder's index/overview note if structure changed
+- **Update this file** if anything changed about: infrastructure, active projects, vault structure, glossary terms, or interaction preferences

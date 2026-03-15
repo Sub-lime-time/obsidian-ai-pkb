@@ -1,0 +1,106 @@
+# Vault Dashboard
+
+*A living overview of your knowledge base — what's active, what needs attention, what's been captured.*
+
+---
+
+## Essentials
+
+- **[[Best Practices]]** — How this vault is organized
+- **[[Hub Note]]** — Domain-specific navigation
+- **[[Master To-Do]]** — Task list
+
+---
+
+## Needs Attention
+
+### Open Troubleshooting Issues
+
+```dataview
+TABLE system, severity, created
+FROM #troubleshooting
+WHERE resolved != true
+SORT severity DESC
+```
+
+### Active Projects
+
+```dataview
+TABLE status, priority, due
+FROM #project
+WHERE status = "active" OR status = "planning"
+SORT priority DESC
+```
+
+### Decisions Due for Review
+
+```dataview
+TABLE status, impact, review-date
+FROM #decision-log
+WHERE review-date <= date(today) + dur(30 days) AND status = "active"
+SORT review-date ASC
+```
+
+---
+
+## Recent Activity
+
+### Recently Modified
+
+```dataview
+TABLE type, status, file.folder
+FROM ""
+WHERE type
+SORT file.mtime DESC
+LIMIT 10
+```
+
+---
+
+## Vault Health
+
+### Notes Missing Frontmatter Type
+
+```dataview
+TABLE file.folder, file.mtime as "Modified"
+FROM ""
+WHERE !type
+AND !contains(file.folder, "Templates")
+AND file.name != ".DS_Store"
+SORT file.mtime DESC
+LIMIT 20
+```
+
+### Orphaned Notes (No Backlinks)
+
+```dataview
+TABLE file.folder
+FROM ""
+WHERE length(file.inlinks) = 0
+AND !contains(file.folder, "Templates")
+AND file.name != ".DS_Store"
+SORT file.mtime ASC
+LIMIT 15
+```
+
+### Stale Notes (Not Updated in 6+ Months)
+
+```dataview
+TABLE type, status, updated, file.folder
+FROM ""
+WHERE type AND updated AND date(updated) < date(today) - dur(180 days)
+SORT updated ASC
+LIMIT 20
+```
+
+---
+
+## Vault Stats
+
+```dataview
+TABLE length(rows) as "Count"
+FROM ""
+WHERE type
+GROUP BY type
+SORT length(rows) DESC
+```
