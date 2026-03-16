@@ -77,6 +77,7 @@ Organize by domain, with numbered top-level folders. The numbering keeps things 
 07_Apps/            — Software, licenses, configurations
 10_Personal/        — Health, recreation, cooking, family
 20_Development/     — Code, repos, dev environment
+88_Incoming/        - Quick notes that need to be processed
 99_Archive/         — Retired, superseded, or stale content
 ```
 
