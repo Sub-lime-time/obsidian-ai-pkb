@@ -567,6 +567,10 @@ The signal that the system is working: you open a session with "continue with th
 
 ---
 
+## Contributing
+
+Bug fixes and clear improvements are welcome — open a PR. For new features, please open an issue first to discuss before writing code. I'll merge fixes that are unambiguously correct, but make no guarantees on feature additions.
+
 ## License
 
 This guide is released under the [MIT License](LICENSE). Use it however you want. Make it your own.
