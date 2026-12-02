@@ -8,7 +8,10 @@
 
 - **[[Best Practices]]** — How this vault is organized
 - **[[Hub Note]]** — Domain-specific navigation
-- **[[Master To-Do]]** — Task list
+- **[[Processes Index]]** — Trigger phrases and standing processes
+- **[[Cross-Machine Handoff]]** — Open items per machine
+
+*Tasks live in your task manager, not here — a Markdown to-do list has no dates or alerts.*
 
 ---
 
@@ -91,6 +94,25 @@ FROM ""
 WHERE type AND updated AND date(updated) < date(today) - dur(180 days)
 SORT updated ASC
 LIMIT 20
+```
+
+---
+
+### Incoming Folder Backlog
+
+```dataview
+TABLE file.ctime as "Captured"
+FROM "88_Incoming"
+SORT file.ctime ASC
+```
+
+### Unticked Checklist Items in Active Projects
+
+```dataview
+TASK
+FROM #project
+WHERE !completed AND status = "active"
+GROUP BY file.link
 ```
 
 ---

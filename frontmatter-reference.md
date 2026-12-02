@@ -8,7 +8,7 @@ Suggested YAML frontmatter schemas for common note types. Start with the univers
 
 ```yaml
 ---
-type: server | service | device | project | troubleshooting | reference | index | log | runbook | decision | journal
+type: server | service | device | project | troubleshooting | reference | index | log | runbook | decision | journal | process
 status: active | planning | resolved | deprecated | on-hold | complete
 tags: [category/subcategory]
 created: YYYY-MM-DD
@@ -127,6 +127,31 @@ updated: YYYY-MM-DD
 ---
 ```
 
+## Process Notes
+
+Standing instruction sets the AI follows on a trigger phrase. Full template: [process.md.example](process.md.example).
+
+```yaml
+---
+type: process
+status: active | draft | retired
+trigger: "Exact phrase that starts it"
+tags: [ai/process]
+created: YYYY-MM-DD
+updated: YYYY-MM-DD
+---
+```
+
+## Archived Notes
+
+Add to any note moved to the archive, keeping its original fields.
+
+```yaml
+status: deprecated
+date_archived: YYYY-MM-DD
+superseded-by: "[[Replacement Note]]"   # optional
+```
+
 ---
 
 ## Tips
@@ -134,4 +159,5 @@ updated: YYYY-MM-DD
 - **Start minimal.** You don't need all these fields from day one. Add them as patterns emerge.
 - **Be consistent within a type.** Once you decide server notes include `hostname` and `ip`, do it for all of them.
 - **Use Dataview to enforce standards.** A query for notes missing the `type` field is your hygiene check.
-- **The Linter plugin** can auto-update the `updated` field on save, so you don't have to do it manually.
+- **The Linter plugin** can auto-update the `updated` field on save, so you don't have to do it manually. Edits made by the AI through MCP don't go through Linter, so the session protocol should still have it bump `updated` on substantive edits.
+- **`updated` is not proof of accuracy.** A recent date means someone touched the note, not that its facts were checked against live state.
