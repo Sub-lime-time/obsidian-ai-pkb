@@ -28,6 +28,14 @@ A practical framework for turning Obsidian into a persistent, AI-connected knowl
 - [Processes and Skills](#processes-and-skills)
 - [Tasks Live Outside the Vault](#tasks-live-outside-the-vault)
 - [Working Across Machines](#working-across-machines)
+- [Topics, Agents and Repos](#topics-agents-and-repos)
+  - [Topics vs. Projects](#topics-vs-projects)
+  - [Home-First Coordination](#home-first-coordination)
+  - [Topic Agents](#topic-agents)
+  - [Choosing a Model per Dispatch](#choosing-a-model-per-dispatch)
+  - [Repo Layout](#repo-layout)
+  - [Worktrees and Pull Requests](#worktrees-and-pull-requests)
+- [Tooling: An Agent Workspace](#tooling-an-agent-workspace)
 - [Session Protocol](#session-protocol)
 - [Real-World Examples](#real-world-examples)
 - [Getting Started](#getting-started)
@@ -434,6 +442,179 @@ Because the vault is the one thing every machine can write to, this beats chat h
 
 ---
 
+## Topics, Agents and Repos
+
+The vault answers "what is true." This section is about the other half: where AI sessions run, how work spanning several domains gets split up, and where the code lives. It assumes Claude Code, which loads `CLAUDE.md` files by directory and supports subagents, but the shape carries over to other agent tools.
+
+### Topics vs. Projects
+
+Work falls into two kinds of home:
+
+- A **topic** is an ongoing operational domain with no single directory: networking, the NAS, home automation, the PBX, even non-technical areas like insurance enrollment. It never finishes, and its work fans out across many repos, hosts and services.
+- A **project** is a specific artifact: a repo where 90% of a session's work happens inside one directory, with a finish line or at least a scope boundary.
+
+Each topic gets a directory with nothing but a `CLAUDE.md` in it:
+
+```
+~/cc/
+  CLAUDE.md          ← the topic system itself: index, create/retire/audit workflows
+  network/CLAUDE.md
+  nas/CLAUDE.md
+  homeassistant/CLAUDE.md
+  workflows/CLAUDE.md ← how the AI work itself is organized
+  ...
+```
+
+A topic `CLAUDE.md` is **thin and vault-forward**: which vault notes matter, where things are checked live (which host to run diagnostics from, which MCP server covers which site), the procedures and gotchas unique to that domain, and a dated history of corrections. It does not restate infrastructure facts; it points at the notes that own them.
+
+**The test:** "Is there one repo where I'll spend 90%+ of this session?" Yes → project. No → topic. Both can coexist: a `media` topic for operating the media stack, and a `docker-stacks` repo for editing its compose files.
+
+Keep the topic system itself documented in its root `CLAUDE.md`: a table of topics, a "create a new topic" workflow (make the dir, search the vault, write a thin `CLAUDE.md`, add it to the table, commit), a "retire a topic" workflow, and an audit command that checks every topic file is tracked in your dotfiles. When a session's work doesn't fit any existing topic, the wrap-up asks whether it deserves one.
+
+### Home-First Coordination
+
+The first version of this treated each topic directory as a **launch point**: open a session in `~/cc/network/` to do network work. Two months of use killed that:
+
+- Real work rarely stays in one domain. "Why can't the camera reach the NAS?" is network, NAS and home automation at once.
+- Memory is keyed by launch directory, so every topic grew its own isolated memory store and the same correction got saved in several places. (Fix: one shared memory pool that every session reads and writes.)
+- Nobody launched sessions from the dedicated "coordinator" directory that was supposed to orchestrate across topics. Every dispatch came from the home directory anyway.
+
+What replaced it is **home first**. Every session starts in the home directory. When work enters a topic, the session reads that topic's `CLAUDE.md` and does the work *inline*, so you can steer as it goes. A dedicated topic session is still fine for a long single-domain push, but it's the exception.
+
+The catch with home-first is that one session now holds every risky tool for every domain. Two guardrails compensate: **ask-first permission rules** on every MCP tool that changes state (firewall writes, service calls, deletes, sends), and an **auto-mode classifier configuration** that names your production hosts so the AI treats them accordingly, with a narrowly-scoped allow rule for read-only diagnostics.
+
+### Topic Agents
+
+Subagents are for the work that *doesn't* need steering. They start cold, can't be redirected mid-task, and cost more than doing it inline, so they earn their place in three cases:
+
+| Work shape | How |
+| --- | --- |
+| Interactive, exploratory, or likely to change things | Inline in the home session, after reading the topic `CLAUDE.md` |
+| Parallel investigation, noisy evidence, cross-topic "what depends on X", audits | Home session dispatches topic agents |
+| Well-specified repo change (spec in hand, PR at the end) | Home session dispatches that repo's project agent |
+
+Add an agent only when a topic *repeatedly* needs parallelism, evidence kept out of the main context, or a tighter tool scope — not one per topic. Three agents covered nine months: one topic agent (networking) and two project agents (the configuration-management repo and the container-stacks repo).
+
+Each agent definition follows the same pattern ([example](agent.md.example)):
+
+- **Reads its topic `CLAUDE.md` first, every time**, and follows its pointers into the vault for any fact it relies on.
+- **Holds only its domain's tools**, plus read-only vault access. The network agent gets the network controllers and the log server; it doesn't get Home Assistant.
+- **Is a delegate, not an authority.** Facts live in the vault, procedures in the topic file, conflicts go to you. The agent never writes to the vault or any `CLAUDE.md`; it proposes.
+- **Defaults to read-only.** It changes state only when the brief names that specific change on that specific target. "Investigate and fix" is not authorization for anything destructive.
+- **Never uses `sudo`** unless briefed to. (Learned on the first real run: each denied sudo attempt mailed a security report.)
+- **Returns a fixed-shape report**: Answer, Evidence, Changes made, Conflicts, Proposed doc updates, Open questions.
+
+The fixed report is what makes the coordinator's job possible. Every brief states the question, the hosts or sites in scope, and the change authorization (unstated means read-only). Independent agents run in parallel; dependent ones run in sequence with the earlier report passed forward. The coordinator then cites which agent established each claim, passes every reported Conflict to you verbatim, and collects all Proposed doc updates into one list for approval at the end.
+
+**The coordinator holds no facts either.** It would be tempting to make the orchestrating session the authority over every topic. Don't: that's one more place for facts to drift. The coordinator decomposes, dispatches, synthesizes and surfaces — nothing else.
+
+**Project agents** can edit, but only in a worktree on a branch they don't push, and they never run deployments or playbooks unless the brief authorizes that exact run. They hand back the exact commands for you to run instead. The blast radius of a wrong playbook run is the reason, not distrust of the edit.
+
+One more agent rule that came from a real false finding: **absence of evidence from an MCP tool is not evidence.** Before an agent reports "no rule exists" or "X isn't configured," it confirms through a second path (the raw API, another tool, the UI-equivalent endpoint).
+
+### Choosing a Model per Dispatch
+
+Set the model and effort for each dispatch from the shape of the work, not from the agent's default:
+
+| Work shape | Model / effort |
+| --- | --- |
+| Mechanical read-only sweeps: inventory greps, "which hosts have X", log pulls, page fetch + summary | Fast, cheap model, low effort |
+| Repo change with a written spec (the agent just executes it) | Top model, medium effort |
+| Diagnosis with no known answer, plans, security review, anything touching firewall policy or secrets, reviewing another agent's output | Top model, default effort |
+| The top model has made two real attempts and is still stuck | A specialist model, only with your approval for that one dispatch |
+
+Keep the cheap model on read-only work: it tends to burn tokens retrying edits to get past tests. And escalate instead of trusting: if a cheap-model report is thin, contradicts itself, or its Conflicts don't add up, re-run that slice on the top model before synthesizing.
+
+### Repo Layout
+
+Code gets the same "one canonical home" rule as notes:
+
+```
+~/repos/
+  projects/     ← repos you own: one CLAUDE.md each
+  third-party/  ← clones of other people's repos; never mixed with your own
+  archive/      ← finished, abandoned, or superseded; parked, not deleted
+  local/        ← machine-local repos with no remote
+  worktrees/    ← hand-made git worktrees: worktrees/<repo>/<branch>
+```
+
+- **A `CLAUDE.md` in every owned repo**, plus one in `~/repos/projects/` holding the project inventory and how the repos relate (which repo deploys which, which MCP server powers which vault). The vault's repo note is a quick-reference copy that says so.
+- **Third-party code gets a security review before it runs** — a process note with a fixed verdict format, re-run when an update touches dependencies, entitlements or install scripts. Mainstream vendor software gets a lighter settings-only review.
+- **Every script and config file carries a header** naming the vault note that documents it and the repo path where it's tracked, so an edit on a remote host can find its source of truth.
+- **Archive, don't delete — but push first.** Moving repos to `archive/` once stranded unpushed local commits there; check `git status` and unpushed commits before parking anything.
+
+### Worktrees and Pull Requests
+
+The deployable branch of an infrastructure repo has to stay deployable: playbooks sometimes get run against whatever is checked out. So any change past a one-liner happens in a **worktree created before the first edit**, on its own branch. Worktrees also let two agents work in one repo at once, say an audit reading `main` while a fix lands on a branch.
+
+| Situation | Worktree? |
+| --- | --- |
+| Config-management or deployment repos, anything past a one-line commit | Yes |
+| Multi-session workstreams | Yes — a durable branch a quick fix can't block |
+| Two agents in one repo | Yes |
+| Read-only investigation, doc-only edits, one-line fixes | No |
+
+Gitignored files (`.env`, vault passwords) don't follow into a new worktree; a small `worktree-setup.sh` that symlinks the files listed in a checked-in manifest fixes that, and an agent-workspace tool can run it automatically on worktree creation.
+
+Pull requests got a few rules from things that went wrong:
+
+- **Finish before opening.** If you merge fast, commits pushed after the PR opened get lost. Follow-ups go in a new PR.
+- **No stacked PRs.** PRs "merged" into a parent branch never reached `main`. One PR per change, against `main`.
+- **Squash-only with branch auto-delete**, set on every owned repo, so merged branches don't pile up.
+- **Clean up in the same session the merge happens**: confirm the local tip equals the PR head and the worktree is clean, then remove the worktree, delete the branch, and fast-forward `main`. A clone left sitting on a merged branch quietly falls behind.
+- **Don't strand commits at wrap-up.** Work that's committed but not pushed and PR'd isn't done.
+
+---
+
+## Tooling: An Agent Workspace
+
+Everything above runs in a terminal, but by late 2026 the day-to-day surface became an **agentic development environment (ADE)**: an app built around agent threads rather than around an editor or a shell. This guide's setup uses [T3 Code](https://github.com/pingdotgg/t3code) (open source, MIT). It replaced a terminal-multiplexer workspace and then a worktree-centric agent manager; the reasons it won are below, along with the setup decisions that made it safe to use and the gotchas that cost time.
+
+### What it is
+
+T3 Code runs **one server per machine** that drives the agent CLIs through their SDKs. For Claude, that's your own `claude` binary on your own subscription, so your `settings.json` permission rules, hooks, `CLAUDE.md` files, skills and MCP servers all apply exactly as in the terminal. Desktop, web and mobile apps are all clients of that server and show the same threads.
+
+That last part is the point. An **always-on headless machine** (a small desktop that logs in automatically) is the main host, running the server as a login service. The laptop runs the desktop app for its own local work and can open the host's threads too; the phone and tablet reach the host from anywhere. You start a long investigation at the desk and check on it, approve a tool call, or steer it from the phone.
+
+### How it maps onto the rest of this system
+
+- **Projects.** The home directory is one project — the front door, where home-first sessions start. Each owned repo is its own project, for worktree threads and git/PR state. Third-party clones get none.
+- **Worktree threads.** A task that needs isolation gets a worktree thread: the ADE creates the worktree, names the branch, and cleans it up per its own rules. Hand-made worktrees still go under `~/repos/worktrees/`; never put one inside the ADE's own worktree folder, because it treats anything there with no thread as an orphan, one click from deletion.
+- **Worktree setup, declared in the repo.** A small checked-in project file (`t3.json`) declares the `worktree-setup.sh` script to run on worktree creation, synchronously, so the agent doesn't start until the gitignored secrets are linked.
+- **PRs linked to threads.** Each PR a thread opens is linked to it, the thread shows its checks and review state, and it settles when the PR merges. The default merge method matches the repos' squash-only setting.
+- **Memory.** Threads rooted in a repo still load the home `CLAUDE.md` (it's read up the tree) but not the home memory store, which is keyed by launch path. The home `CLAUDE.md` tells them to read and write that store explicitly.
+- **Handing work to another machine** is still the [handoff note](#working-across-machines). The ADE can link environments so an agent on one machine starts threads on another; that was tried and dropped in favor of starting threads by hand on the target, which was simpler and needed no extra exposed service.
+
+### Setup decisions
+
+The tool got a [third-party security review](#repo-layout) before it ran, and the verdict was "safe with caveats" — the caveats all being defaults:
+
+| Default | Changed to | Why |
+| --- | --- | --- |
+| Agent permission mode: full access (bypass permissions) | **Auto** | The classifier and ask-first rules from [Home-First Coordination](#home-first-coordination) only work if they're consulted |
+| New remote devices connect without approval | **Approval required on a trusted device** | Taking over the ADE's cloud account then isn't enough to drive your machine |
+| Telemetry on | **Off** | Set in the service's own environment file: a login service never reads your shell profile |
+| Cloud relay with a tunnel to the host | **Publish-only** relay (push notifications only), phone over Tailscale, laptop over SSH or the home VPN | No third-party tunnel terminating TLS in front of a machine that can run agents |
+
+**Trust model, stated plainly:** an approved device can do anything the desktop can — run agents, change a thread's permission mode, approve tool calls, open terminals. Keep the device list short and review it.
+
+Each update gets a **delta review** against the last reviewed tag with a fixed watch list: the default permission mode, setting defaults, telemetry gating, network exposure code, new egress hosts, entitlements, and the release notes. A small script that diffs your settings files against the current defaults catches defaults that moved underneath you.
+
+### Gotchas worth knowing in advance
+
+- **No shell environment.** A login service and a Dock-launched app don't load `.zshrc`, so anything that relied on exported variables breaks: MCP tokens, `SSH_AUTH_SOCK`, `PATH`. The durable fix is to stop depending on the environment: each MCP server fetches its own secret from the password manager through a small helper (with a short-lived keychain cache), commit signing goes through the password manager's signing program instead of the agent socket, and the agent CLI is configured by absolute path. Servers started with empty tokens can also get your IP banned by services that rate-limit failed logins.
+- **macOS privacy prompts on a headless host.** The first file access to a protected location (iCloud Drive, where the vault lives) raises a permission prompt nobody can see, and the read just hangs. The grant is tied to the binary's *path*, and every update installs to a new path, so it re-prompts after each update. Routine: update, start a test thread that reads the vault, screen-share in and click Allow. On the laptop, the desktop app needed Full Disk Access for the password manager CLI to work at all.
+- **Keychain over SSH.** A non-interactive SSH session can't open the login keychain, so CLIs that store tokens there (like `gh`) look logged out over SSH while working fine in a thread. Check from a thread, not over SSH.
+- **TUI features don't exist.** The SDK doesn't run Claude Code's terminal UI, so a custom status line never runs; use the ADE's own usage view. Some slash commands behave differently.
+- **Custom URL schemes don't open.** Links like `obsidian://` render but do nothing, because the chat only allows web and mail schemes. Until that changes, the AI gives note names and URIs in a form you can paste into a launcher, rather than links.
+- **Monitor the right endpoint.** The server's `/health` returns 200 for anything; a push monitor that fetches the environment descriptor and checks for the host's label tests the whole path.
+
+### Trade-offs
+
+What you give up is Claude Code's own TUI: the status line, some slash commands, and the terminal muscle memory. What you get is one set of threads across every device, worktrees and PRs that are first-class objects instead of directories you track yourself, notifications when an agent needs you, and the phone as a real control surface rather than a read-only window. For a home-first workflow where the human steers and agents do the noisy work in parallel, that trade was worth it.
+
+---
+
 ## Session Protocol
 
 Formalize the workflow in your CLAUDE.md:
@@ -619,6 +800,7 @@ The system grows organically. Each note you add makes the AI more useful, and th
 | **Obsidian MCP Server**       | Connects AI to the vault     | Read, patch, search, move, link-check notes via AI |
 | **Claude Code**               | AI assistant (primary)       | Layered CLAUDE.md, file-based memory, skills, hooks |
 | **Claude** (Desktop/Web)      | AI assistant                 | Same vault via MCP when you're away from a terminal |
+| **T3 Code**                   | Agent workspace (ADE)        | Threads, worktrees and PRs across desktop and phone |
 | **Dataview** plugin           | Vault querying               | Live dashboards from frontmatter metadata          |
 | **Templater** plugin          | Note templates               | Consistent structure for every note type           |
 | **Linter** plugin             | Auto-formatting              | Normalizes frontmatter, updates timestamps on save |
@@ -696,6 +878,8 @@ For readers of the original guide, the changes in one place:
 - **Processes, skills and hooks.** Repeated workflows became process notes with trigger phrases and run logs; the critical ones became skills; must-hold rules became hooks. ([section](#processes-and-skills))
 - **Tasks moved out.** The Markdown to-do list was retired for a real task manager. ([section](#tasks-live-outside-the-vault))
 - **Multi-machine handoff.** A per-machine inbox note in the vault. ([section](#working-across-machines))
+- **Topics, agents and repos.** Thin topic `CLAUDE.md` files, home-first sessions, a few scoped read-only-by-default agents with a fixed report format, per-dispatch model choice, and repo/worktree/PR rules. ([section](#topics-agents-and-repos))
+- **An agent workspace.** T3 Code on an always-on host, reachable from every device, with hardened defaults and a per-update review. ([section](#tooling-an-agent-workspace))
 - **MCP tooling matured.** Patch-first editing, link-aware moves, link audits, and awareness of sync-engine failure modes. ([section](#surgical-edits-and-sync-hazards))
 - **New folders.** `08_AI/` (with `Processes/`), `09_Configurations/`, and `90_Working_Notes/`; `88_Incoming/` is now processed by the AI on a schedule.
 - **Session wrap-up** became a defined, approval-gated workflow.
