@@ -13,6 +13,7 @@ Obsidian: `[[20_Development/Repo Structure]]` · Repo: `~/repos/projects/obsidia
 | `dashboard.md.example` | Dataview dashboard template |
 | `frontmatter-reference.md` | Frontmatter schemas per note type |
 | `process.md.example` | Process-note template (trigger → scope → rules → guardrails → output → run log) |
+| `agent.md.example` | Topic-agent definition (Claude Code subagent): scoped tools, read-only default, fixed report |
 
 ## Rules
 
