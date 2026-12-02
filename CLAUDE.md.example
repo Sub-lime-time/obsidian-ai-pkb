@@ -1,6 +1,8 @@
 # Context for AI Sessions
 
-*Place this file at the root of your Obsidian vault. Claude Code auto-loads it. For other AI tools, paste it at the start of a session or attach it as context.*
+*Place this file at the root of your Obsidian vault. Claude Code auto-loads it when launched there. For other AI tools, paste it at the start of a session or attach it as context.*
+
+*Keep it lean: orientation and must-never-miss rules here, everything else as a one-line pointer to the note that owns it.*
 
 ---
 
@@ -23,6 +25,15 @@
 - **Formatting:** [e.g., "Prose over bullet points; concise responses preferred"]
 - **Values:** [e.g., "Accuracy, practical advice, respect for my time"]
 - **Avoid:** [e.g., "Disclaimers, oversimplification, unnecessary hedging"]
+- **Before infrastructure changes:** [e.g., "Check [[IP Addressing Standard]] before assigning any address"]
+
+## Source of Truth
+
+This vault is the designated home for infrastructure, decisions and durable project context. It is not infallible:
+
+- **Checkable facts** (config values, file contents, service state, IPs): verify against live state before acting.
+- **Non-checkable content** (decisions, rationale, incident history): the vault is authoritative.
+- **Any conflict** between the vault, a CLAUDE.md, AI memory, or live state: stop, quote each source verbatim, and ask me which is true. Then fix whichever was wrong.
 
 ---
 
@@ -32,18 +43,20 @@
 
 | Site | Location | Subnet | Domain |
 |------|----------|--------|--------|
-| HQ | [Primary location] | [e.g., 192.168.1.0/24] | [e.g., home.example.com] |
+| HQ | [Primary location] | [e.g., 192.168.1.0/24] | [e.g., hq.example.com] |
 | [Remote] | [Description] | [Subnet] | [Domain] |
 
 ### Key Servers
 
-- **[Server name]** — [OS], [IP], [Role: what it does]
-- **[Server name]** — [OS], [IP], [Role]
+- **[Server name]** — [OS], [IP], [Role: what it does]. See [[server note]]
+- **[Server name]** — [OS], [IP], [Role]. See [[server note]]
 
 ### Key Services
 
-- **[Service]** — [One-line description of what it does and where it runs]
+- **[Service]** — [One line: what it does and where it runs]. See [[service note]]
 - **[Service]** — [Description]
+
+*Dated decisions belong inline: "[Thing] stays on [X] by design (decided YYYY-MM-DD)".*
 
 ---
 
@@ -52,18 +65,23 @@
 ### Structure
 
 ```
-00_Resources/       — Templates, references, vault meta
+00_Resources/       — Templates, references, vault meta (standards + change log)
 01_[Domain]/        — [Description]
 02_[Domain]/        — [Description]
 05_Projects/        — Active and completed projects
   └── Development/  — Code projects
+06_Logs/            — Journal, troubleshooting, incident write-ups
+08_AI/              — AI tools, MCP servers, handoffs
+  └── Processes/    — Standing process definitions
 10_Personal/        — Life stuff
+88_Incoming/        — Captures and stubs; processed by the AI, goal is empty
+90_Working_Notes/   — Scratch; excluded from all processes
 99_Archive/         — Retired content
 ```
 
 ### Key Reference Notes
 
-- [[Best Practices]] — Frontmatter standards, conventions
+- [[Best Practices]] — Frontmatter standards, conventions (history: [[Standards Change Log]])
 - [[Dashboard]] — Live Dataview queries
 - [[Hub Note]] — Domain navigation
 
@@ -71,8 +89,22 @@
 
 - **Frontmatter:** Every note gets `type`, `status`, `tags`, `created`, `updated`
 - **Tags:** Nested with `/` (e.g., `#homelab/server`, `#homelab/site/hq`)
-- **Backlinks:** Link related notes bidirectionally
+- **Backlinks:** Both ways — if A links B, B links back to A
 - **Templates:** In `00_Resources/Templates/`
+- **Archive, don't delete:** move to `99_Archive/` with `date_archived`
+
+### MCP Tool Preference Order
+
+| Operation | Tool | Fallback |
+|---|---|---|
+| Edit note body | `patch_note` | full overwrite only if the patch fails |
+| Edit frontmatter | `update_frontmatter` | — |
+| Move / rename | `move_note` (link-aware; dry run for big moves) | — |
+| Check backlinks | `get_note_links` | search |
+| Link health | `audit_links` | — |
+| Delete | `delete_note` — **only with my explicit approval** | archive instead |
+
+*[If your client lazy-loads tools, put the exact load command here and in Session Start.]*
 
 ---
 
@@ -82,30 +114,49 @@
 |------|---------|
 | [Shorthand] | [What it means] |
 | [Nickname] | [Full name / description] |
-| [Abbreviation] | [What the abbreviation stands for] |
+| [Old name] | [Legacy name for X — use [new name] for new work] |
 
 ---
 
 ## Active Projects
 
-- [Project 1] — [Brief status]
-- [Project 2] — [Brief status]
+- **[Project 1]** — [Brief status]. See [[project note]]
+- **[Project 2]** — [Brief status]. See [[project note]]
+
+---
+
+## Tasks
+
+Tasks live in [task manager], not in this vault. Every task gets a date. Cite tasks as ID + title. Notes link to tasks; tasks link back to notes.
 
 ---
 
 ## Session Protocol
 
+### Process Triggers
+
+| Trigger | Process Note |
+|---------|-------------|
+| "Process my Incoming folder" | [[Incoming Folder Cleanup]] |
+| "Audit [folder]" | [[Vault Audit]] |
+| "Start weekly review" | [[Weekly Review]] |
+
 ### At Session Start
-1. Read this document for context
-2. Read [[Best Practices]] for current vault conventions
-3. If working on a specific area, read its index/overview note
+1. Identify the machine; check [[Cross-Machine Handoff]] for this machine's inbox and "Anyone"
+2. Read this document for context
+3. Read [[Best Practices]] for current vault conventions
+4. If working on a specific area, read its index/overview note
 
 ### During Session
-- Follow vault conventions for any note edits
-- Use `move_note` + `update_frontmatter` (not read-rewrite-delete)
-- Propose bulk changes before executing — human approves
+- Follow vault conventions; patch, don't rewrite
+- Verify checkable facts before acting on them; ask on conflicts
+- Propose bulk changes before executing — I approve
+- Fix wrong notes and tick completed checklist items as you go
 
-### At Session End
-- Bump `updated` field on any substantively edited notes
-- Update the relevant folder's index/overview note if structure changed
-- **Update this file** if anything changed about: infrastructure, active projects, vault structure, glossary terms, or interaction preferences
+### "Wrap up this session"
+1. List every vault change made this session
+2. Decide what belongs in [[Best Practices]] or this file
+3. Draft those updates plus a change-log line
+4. Show them to me; write them only after I approve, and bump `updated`
+
+Offer the wrap-up proactively when a vault-heavy session is winding down.
