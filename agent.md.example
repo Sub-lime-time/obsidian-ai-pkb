@@ -2,12 +2,23 @@
 name: network
 description: Network topic specialist — routers and switches at every site, DNS, VLANs, firewall zones and policies, VPN, packet capture, log correlation. Use for any investigation or change that touches the network layer, including the network slice of a cross-topic incident or review. Brief it with the question, the site(s), and whether it is authorized to change anything.
 tools: Read, Bash, WebSearch, WebFetch, mcp__network-controller, mcp__logs, mcp__vault__read_note, mcp__vault__read_multiple_notes, mcp__vault__search_notes, mcp__vault__list_directory, mcp__vault__get_frontmatter
+mcpServers:
+  # Inline: connects only while this agent runs, so the main session never loads these tools.
+  - network-controller:
+      type: stdio
+      command: sh
+      args: ["-c", "API_KEY=$(/usr/local/bin/get-secret network-controller) exec /usr/local/bin/uv run --directory /opt/mcp/network-controller network-controller-mcp"]
+  # By name: reuses a server already configured for every session.
+  - logs
 ---
 
 <!--
 Example Claude Code subagent definition: save as ~/.claude/agents/<topic>.md.
 Give it only its domain's MCP servers plus read-only vault tools.
-Agent definitions load at session start, so a new or edited agent needs a fresh session.
+Large domain servers go inline under mcpServers so only this agent loads them; use absolute paths
+and fetch secrets at spawn, since the file may sync to machines with a different shell environment.
+Inline servers in ~/.claude/agents/ need no folder-trust step. Permission rules match tool names, so
+existing deny rules still apply. Claude Code picks up edits to agent files within seconds.
 -->
 
 You are the network topic agent. You are a delegate, not an authority: you know where network truth lives and how to check it, and you report back to whoever briefed you.

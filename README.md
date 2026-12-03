@@ -24,6 +24,7 @@ A practical framework for turning Obsidian into a persistent, AI-connected knowl
 - [Connecting AI via MCP](#connecting-ai-via-mcp)
   - [What MCP Does](#what-mcp-does)
   - [Surgical Edits and Sync Hazards](#surgical-edits-and-sync-hazards)
+  - [Keeping the Tool List Lean](#keeping-the-tool-list-lean)
   - [The AI Workflow](#the-ai-workflow)
 - [Processes and Skills](#processes-and-skills)
 - [Tasks Live Outside the Vault](#tasks-live-outside-the-vault)
@@ -320,6 +321,10 @@ The rule that keeps this from turning into five drifting copies: **before writin
 
 **On AI memory.** The March guide treated built-in memory as something to avoid. File-based memory that you can read, edit and delete turned out to be useful for one specific job: behavioral feedback. "You did X, I wanted Y, here's why" doesn't belong in an infrastructure note, but it's exactly what stops the same correction from happening twice. Keep memory to one fact per file with a short index, record the *why* alongside the rule, and never let it hold facts about the world that the vault already owns. Memories go stale too: one that names a file, flag or command gets verified before anyone acts on it.
 
+Memory drifts into facts if you let it. A correction like "use the failure channel for that alert" quietly picks up the channel IDs, the exceptions and the endpoint, and now the memory is a second copy of a vault note. One test keeps the line clear: **would you want this in your notes even if the AI didn't exist?** If yes, it's a fact. Write it to the note that owns it and cut the memory down to the rule plus a pointer ("rules and exceptions: vault **Monitoring** → Failure channel"). Write the test itself into the home `CLAUDE.md`, because the split you agree on once won't survive without it. An occasional audit helps too: merge duplicates, rewrite stale entries, and move facts out.
+
+**Back up the memory store.** It's a folder of Markdown files in the AI client's config directory, so it usually sits outside your backups. A session-end hook that copies it into a read-only mirror folder in the vault puts it under the vault's backups for free. Give the copy a guard: if the source is missing its index or has far fewer files than usual, refuse to mirror, so a wiped store can't overwrite the backup. Mark the mirror as a backup, not a place to look things up.
+
 ---
 
 ## Trusting the Vault (and When Not To)
@@ -382,6 +387,17 @@ Write a **tool preference order** into your CLAUDE.md so the AI always uses the 
 This matters more than it looks, because **your sync engine is part of the system.** Whole-file rewrites of a note that another machine is also editing produce `Note (1).md` / `Note 2.md` duplicates under iCloud. Moves into a brand-new folder have been observed to silently revert minutes later under iCloud for Windows — after the links pointing at the new path were already rewritten. Neither shows up in a single-machine test. Patch instead of overwrite, verify that a move stuck, and if you run the vault on several machines, test a move on each before trusting it.
 
 Some clients also load MCP tools lazily, so the "advanced" tools aren't available until searched for. If that's your setup, put the exact tool-loading step in the session-start routine; otherwise the AI quietly falls back to read-and-rewrite.
+
+### Keeping the Tool List Lean
+
+Every connected MCP server costs context in every session, even when its tools load lazily: the client still lists every tool name. Servers pile up quietly. In one audit, about three quarters of a 1,500-name tool list came from four instances of one network-controller server, and five other servers hadn't been called in a month.
+
+- **Measure before cutting.** The client's session transcripts record every tool call. A short script that counts calls per server, split into main-session and subagent calls, plus the date each was last used, turns "I think I use that" into numbers.
+- **Remove what's unused**, after backing up each server's config so it's a one-command restore. Servers whose only use duplicates a better one (a second Home Assistant server called only for the time of day) go too.
+- **Scope heavy servers to the agent that owns the domain.** Claude Code subagents can define MCP servers inline in their frontmatter (`mcpServers`). Those connect only while that agent runs, so the main session never sees their tools. See [Topic Agents](#topic-agents) and the [agent template](agent.md.example).
+- **Write the definition once for every machine.** If agent files sync between machines, an inline server has to start on each of them: absolute paths to the runtime, and secrets fetched by a helper at spawn rather than inherited from a shell. Compare the per-machine configs before you merge them. Here the only difference was a bare `uv` vs. an absolute path.
+- **Permission rules still apply.** Allow and deny rules match tool names, so a deny-list written for the old global server covers the agent's inline copy too.
+- **Test from a fresh session, then on each machine.** Check that the main session no longer has the tools, then have the agent call a health check on every instance. On a headless host where the agent CLI can't authenticate over SSH, pipe a raw MCP `initialize` + `tools/call` into the exact inline command instead. That proves the server half there, and the first real task in a thread on that host proves the rest.
 
 ### The AI Workflow
 
@@ -498,7 +514,7 @@ Add an agent only when a topic *repeatedly* needs parallelism, evidence kept out
 Each agent definition follows the same pattern ([example](agent.md.example)):
 
 - **Reads its topic `CLAUDE.md` first, every time**, and follows its pointers into the vault for any fact it relies on.
-- **Holds only its domain's tools**, plus read-only vault access. The network agent gets the network controllers and the log server; it doesn't get Home Assistant.
+- **Holds only its domain's tools**, plus read-only vault access. The network agent gets the network controllers and the log server; it doesn't get Home Assistant. Where a domain's servers are large, define them inline in the agent so they don't load anywhere else (see [Keeping the Tool List Lean](#keeping-the-tool-list-lean)). The rule that results: if the main session wants that domain's data, it dispatches the agent.
 - **Is a delegate, not an authority.** Facts live in the vault, procedures in the topic file, conflicts go to you. The agent never writes to the vault or any `CLAUDE.md`; it proposes.
 - **Defaults to read-only.** It changes state only when the brief names that specific change on that specific target. "Investigate and fix" is not authorization for anything destructive.
 - **Never uses `sudo`** unless briefed to. (Learned on the first real run: each denied sudo attempt mailed a security report.)
@@ -603,6 +619,7 @@ Each update gets a **delta review** against the last reviewed tag with a fixed w
 ### Gotchas worth knowing in advance
 
 - **No shell environment.** A login service and a Dock-launched app don't load `.zshrc`, so anything that relied on exported variables breaks: MCP tokens, `SSH_AUTH_SOCK`, `PATH`. The durable fix is to stop depending on the environment: each MCP server fetches its own secret from the password manager through a small helper (with a short-lived keychain cache), commit signing goes through the password manager's signing program instead of the agent socket, and the agent CLI is configured by absolute path. Servers started with empty tokens can also get your IP banned by services that rate-limit failed logins.
+- **The agent's shell is your login shell.** Without its own setting, the agent's shell tool runs your login shell, aliases included, so `ls`, `cat` and `diff` might be `eza`, `bat` and `delta`, and the agent loses time working around them. Setting the agent's shell variable in `.zshrc` doesn't help, because the ADE never reads it. Set it in the agent's per-machine managed settings instead, not in a settings file synced to machines where that path doesn't exist. Then **verify by asking the agent** to print its shell. Running the check in the ADE's terminal drawer shows your own shell, which is supposed to stay as it is.
 - **macOS privacy prompts on a headless host.** The first file access to a protected location (iCloud Drive, where the vault lives) raises a permission prompt nobody can see, and the read just hangs. The grant is tied to the binary's *path*, and every update installs to a new path, so it re-prompts after each update. Routine: update, start a test thread that reads the vault, screen-share in and click Allow. On the laptop, the desktop app needed Full Disk Access for the password manager CLI to work at all.
 - **Keychain over SSH.** A non-interactive SSH session can't open the login keychain, so CLIs that store tokens there (like `gh`) look logged out over SSH while working fine in a thread. Check from a thread, not over SSH.
 - **TUI features don't exist.** The SDK doesn't run Claude Code's terminal UI, so a custom status line never runs; use the ADE's own usage view. Some slash commands behave differently.
@@ -862,6 +879,7 @@ Over time:
 - Repeated requests become process notes, and the most important process notes become skills
 - The CLAUDE.md reflects who you are _now_, not who you were when you wrote it — and gets *shorter* as facts move out to their owning notes
 - Dataview queries surface patterns you didn't plan for
+- A periodic audit of the AI setup itself (context size per `CLAUDE.md` section, memory duplicates and stale entries, MCP tool calls per server) turns "it feels slower" into a short list of moves. Procedures needed only sometimes become skills, and facts go to their notes
 - The AI gets better at working with your vault as the structure matures
 
 The signal that the system is working: you open a session with "continue with the Ansible migration" and the AI picks up exactly where you left off, with the right tone, without asking who you are or what you want — and, when the note it picks up from is out of date, it notices before acting on it.
@@ -873,13 +891,14 @@ The signal that the system is working: you open a session with "continue with th
 For readers of the original guide, the changes in one place:
 
 - **Truth model.** The vault is the designated home, not infallible. Verify checkable facts against live state; ask the human on conflicts. ([section](#trusting-the-vault-and-when-not-to))
-- **Layered context.** Multiple CLAUDE.md files plus file-based AI memory, held together by "one fact, one home." AI memory is now used, but only for behavioral feedback. ([section](#layered-context-one-fact-one-home))
+- **Layered context.** Multiple CLAUDE.md files plus file-based AI memory, held together by "one fact, one home." AI memory is now used, but only for behavioral feedback, with facts moved out to the vault and the store mirrored into it for backup. ([section](#layered-context-one-fact-one-home))
 - **CLAUDE.md is leaner.** Pointers, not copies; dated, attributed decisions.
 - **Processes, skills and hooks.** Repeated workflows became process notes with trigger phrases and run logs; the critical ones became skills; must-hold rules became hooks. ([section](#processes-and-skills))
 - **Tasks moved out.** The Markdown to-do list was retired for a real task manager. ([section](#tasks-live-outside-the-vault))
 - **Multi-machine handoff.** A per-machine inbox note in the vault. ([section](#working-across-machines))
 - **Topics, agents and repos.** Thin topic `CLAUDE.md` files, home-first sessions, a few scoped read-only-by-default agents with a fixed report format, per-dispatch model choice, and repo/worktree/PR rules. ([section](#topics-agents-and-repos))
 - **An agent workspace.** T3 Code on an always-on host, reachable from every device, with hardened defaults and a per-update review. ([section](#tooling-an-agent-workspace))
+- **A lean tool list.** Unused MCP servers removed after measuring calls per server; the largest ones scoped to the agent that owns them. ([section](#keeping-the-tool-list-lean))
 - **MCP tooling matured.** Patch-first editing, link-aware moves, link audits, and awareness of sync-engine failure modes. ([section](#surgical-edits-and-sync-hazards))
 - **New folders.** `08_AI/` (with `Processes/`), `09_Configurations/`, and `90_Working_Notes/`; `88_Incoming/` is now processed by the AI on a schedule.
 - **Session wrap-up** became a defined, approval-gated workflow.
